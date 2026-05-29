@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sınırsız Site Oluşturma Merkezi</title>
+    <style>
+        :root {
+            --bg-color: #1a1a1a;
+            --card-bg: #2d2d2d;
+            --accent-color: #ffd700;
+            --text-color: #ffffff;
+            --text-secondary: #b3b3b3;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--accent-color);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .coin-badge {
+            background-color: var(--accent-color);
+            color: #000;
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-weight: bold;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 30px;
+        }
+
+        @media (max-width: 768px) {
+            .container { grid-template-columns: 1fr; }
+        }
+
+        .panel {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            margin-bottom: 20px;
+        }
+
+        h2, h3 {
+            margin-top: 0;
+            color: var(--accent-color);
+        }
+
+        input, textarea, button {
+            width: 100%;
+            padding: 10px;
+            margin: 8px 0;
+            border-radius: 5px;
+            border: 1px solid #444;
+            background-color: #1a1a1a;
+            color: white;
+            box-sizing: border-box;
+        }
+
+        button {
+            background-color: var(--accent-color);
+            color: black;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            opacity: 0.9;
+        }
+
+        .site-list {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        .site-card {
+            background-color: #383838;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid var(--accent-color);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn-edit {
+            background-color: #4a90e2;
+            color: white;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: rgba(0,0,0,0.8);
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 10px;
+            width: 90%;
+            max-width: 500px;
+            position: relative;
+        }
+
+        .close {
+            position: absolute;
+            top: 10px; right: 15px;
+            font-size: 24px;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Site Fabrikası v1.1 (Düzenleme Modlu)</h1>
+        <div class="user-info" id="authArea"></div>
+    </header>
+
+    <div class="container">
+        <div class="left-column">
+            <!-- Site Oluşturma Formu -->
+            <div class="panel" id="createPanel" style="display: none;">
+                <h2 id="formTitle">Yeni Site Oluştur</h2>
+                <p style="font-size: 13px; color: var(--accent-color);">Maliyet: 10 Coin</p>
+                <input type="hidden" id="editSiteId">
+                <input type="text" id="siteName" placeholder="Sitenin Adı (örn: Usta Blog)">
+                <textarea id="siteDesc" rows="4" placeholder="Ne sitesi oluşturmak istiyorsunuz?"></textarea>
+                <button id="submitBtn" onclick="createSite()">Sihirli Siteyi Oluştur</button>
+                <button id="cancelEditBtn" style="display:none; background:#ff4c4c; color:white;" onclick="cancelEdit()">Düzenlemeyi İptal Et</button>
+            </div>
+
+            <!-- Admin Özel Para Gönderme Paneli -->
+            <div class="panel" id="adminPanel" style="display: none;">
+                <h2>👑 Admin Coin Yönetimi</h2>
+                <input type="text" id="targetUser" placeholder="Coin Gönderilecek Kullanıcı Adı">
+                <input type="number" id="coinAmount" placeholder="Miktar">
+                <button onclick="sendCoin()">Hesaba Para Gönder</button>
+            </div>
+
+            <div class="panel" id="loginWarning">
+                <h3>Erişim Engellendi</h3>
+                <p>İşlem yapmak için lütfen <b>usta99</b> admin bilgileriyle giriş yapın.</p>
+            </div>
+        </div>
+
+        <div class="right-column">
+            <h2>Oluşturulan Siteler</h2>
+            <div class="site-list" id="siteList"></div>
+        </div>
+    </div>
+
+    <!-- GİRİŞ MODALİ -->
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close" onclick="toggleModal('loginModal', false)">&times;</span>
+            <h2>Admin Girişi</h2>
+            <input type="text" id="loginUser" placeholder="Kullanıcı Adı">
+            <input type="password" id="loginPass" placeholder="Şifre">
+            <button onclick="login()">Giriş Yap</button>
+        </div>
+    </div>
+
+    <!-- SİTE ÖNİZLEME MODALİ -->
+    <div id="siteModal" class="modal">
+        <div class="modal-content" style="max-width: 800px; max-height: 80vh; overflow-y: auto; background: #fff; color: #000;">
+            <span class="close" style="color: #000;" onclick="toggleModal('siteModal', false)">&times;</span>
+            <div id="sitePreviewContent"></div>
+        </div>
+    </div>
+
+    <script>
+        const ADMIN_CREDS = { ad: "usta99", sifre: "baba99" };
+        let currentUser = JSON.parse(sessionStorage.getItem('currentUser')) || null;
+        let usersData = JSON.parse(localStorage.getItem('usersData')) || { "usta99": 100 };
+        let sites = JSON.parse(localStorage.getItem('sites')) || [];
+
+        function saveState() {
+            localStorage.setItem('usersData', JSON.stringify(usersData));
+            localStorage.setItem('sites', JSON.stringify(sites));
+        }
+
+        function updateUI() {
+            const authArea = document.getElementById('authArea');
+            const createPanel = document.getElementById('createPanel');
+            const adminPanel = document.getElementById('adminPanel');
+            const loginWarning = document.getElementById('loginWarning');
+
+            if (currentUser) {
+                const coins = usersData[currentUser] || 0;
+                authArea.innerHTML = `
+                    <span>Hoş geldin, <b>${currentUser}</b></span>
+                    <span class="coin-badge">${coins} Coin</span>
+                    <button onclick="logout()" style="width:auto; margin:0; padding:5px 10px; background:#ff4c4c; color:white;">Çıkış</button>
+                `;
+                createPanel.style.display = 'block';
+                loginWarning.style.display = 'none';
+                
+                if(currentUser === ADMIN_CREDS.ad) {
+                    adminPanel.style.display = 'block';
+                }
+            } else {
+                authArea.innerHTML = `<button onclick="toggleModal('loginModal', true)" style="width:auto; margin:0;">Giriş Yap</button>`;
+                createPanel.style.display = 'none';
+                adminPanel.style.display = 'none';
+                loginWarning.style.display = 'block';
+                cancelEdit();
+            }
+
+            renderSites();
+        }
+
+        function toggleModal(id, show) {
+            document.getElementById(id).style.display = show ? 'flex' : 'none';
+        }
+
+        function login() {
+            const u = document.getElementById('loginUser').value;
+            const p = document.getElementById('loginPass').value;
+
+            if (u === ADMIN_CREDS.ad && p === ADMIN_CREDS.sifre) {
+                currentUser = u;
+                if (usersData[u] === undefined) usersData[u] = 100;
+                sessionStorage.setItem('currentUser', JSON.stringify(currentUser));
+                saveState();
+                updateUI();
+                toggleModal('loginModal', false);
+            } else {
+                alert("Hatalı Admin Bilgileri!");
+            }
+        }
+
+        function logout() {
+            currentUser = null;
+            sessionStorage.removeItem('currentUser');
+            updateUI();
+        }
+
+        function sendCoin() {
+            const target = document.getElementById('targetUser').value.trim();
+            const amount = parseInt(document.getElementById('coinAmount').value);
+
+            if(!target || isNaN(amount) || amount <= 0) {
+                alert("Lütfen geçerli değerler girin.");
+                return;
+            }
+
+            if(usersData[target] === undefined) usersData[target] = 0;
+            usersData[target] += amount;
+            saveState();
+            updateUI();
+            alert(`Transfer başarılı!`);
+        }
+
+        // Site oluşturma VEYA Düzenleme kaydetme fonksiyonu
+        function createSite() {
+            const name = document.getElementById('siteName').value.trim();
+            const desc = document.getElementById('siteDesc').value.trim();
+            const editId = document.getElementById('editSiteId').value;
+
+            if (!name || !desc) {
+                alert("Lütfen alanları doldurun.");
+                return;
+            }
+
+            // Eğer düzenleme modundaysak:
+            if (editId) {
+                const siteIndex = sites.findIndex(s => s.id == editId);
+                if (siteIndex !== -1) {
+                    sites[siteIndex].name = name;
+                    sites[siteIndex].desc = desc;
+                    // Yapay zeka içeriğini de güncelle
+                    sites[siteIndex].content = generateHTML(name, desc);
+                    alert("Site başarıyla güncellendi!");
+                }
+                cancelEdit();
+            } else {
+                // Yeni site oluşturma modu:
+                const cost = 10;
+                if (usersData[currentUser] < cost) {
+                    alert(`Yetersiz Coin!`);
+                    return;
+                }
+                usersData[currentUser] -= cost;
+
+                const newSite = {
+                    id: Date.now(),
+                    creator: currentUser,
+                    name: name,
+                    desc: desc,
+                    content: generateHTML(name, desc)
+                };
+                sites.push(newSite);
+                alert(`Site başarıyla oluşturuldu!`);
+            }
+
+            saveState();
+            updateUI();
+            document.getElementById('siteName').value = '';
+            document.getElementById('siteDesc').value = '';
+        }
+
+        // HTML şablon üretici helper
+        function generateHTML(name, desc) {
+            return `
+                <div style="padding:20px; font-family:sans-serif;">
+                    <header style="background:#333; color:#fff; padding:15px; display:flex; justify-content:space-between; align-items:center;">
+                        <h2>${name}</h2>
+                    </header>
+                    <main style="margin-top:20px;">
+                        <p style="background:#f4f4f4; padding:15px; border-left:5px solid gold;">"${desc}"</p>
+                    </main>
+                </div>
+            `;
+        }
+
+        // Düzenleme modunu tetikleyen fonksiyon
+        function startEdit(id) {
+            const site = sites.find(s => s.id === id);
+            if (site) {
+                document.getElementById('formTitle').innerText = "Siteyi Düzenle";
+                document.getElementById('editSiteId').value = site.id;
+                document.getElementById('siteName').value = site.name;
+                document.getElementById('siteDesc').value = site.desc;
+                document.getElementById('submitBtn').innerText = "Değişiklikleri Kaydet";
+                document.getElementById('cancelEditBtn').style.display = "block";
+                window.scrollTo({top: 0, behavior: 'smooth'});
+            }
+        }
+
+        function cancelEdit() {
+            document.getElementById('formTitle').innerText = "Yeni Site Oluştur";
+            document.getElementById('editSiteId').value = "";
+            document.getElementById('siteName').value = "";
+            document.getElementById('siteDesc').value = "";
+            document.getElementById('submitBtn').innerText = "Sihirli Siteyi Oluştur";
+            document.getElementById('cancelEditBtn').style.display = "none";
+        }
+
+        function renderSites() {
+            const list = document.getElementById('siteList');
+            list.innerHTML = '';
+
+            if(sites.length === 0) {
+                list.innerHTML = '<p style="color:var(--text-secondary);">Henüz site yok.</p>';
+                return;
+            }
+
+            sites.forEach(site => {
+                const card = document.createElement('div');
+                card.className = 'site-card';
+                
+                // Eğer admin giriş yaptıysa düzenleme butonunu göster
+                const showEditBtn = (currentUser === ADMIN_CREDS.ad) ? 
+                    `<button class="btn-edit" onclick="startEdit(${site.id})">Düzenle</button>` : '';
+
+                card.innerHTML = `
+                    <div>
+                        <h3>${site.name}</h3>
+                        <p style="font-size:12px; color:var(--text-secondary);">Kuran: ${site.creator}</p>
+                        <p style="font-size:14px;">${site.desc.substring(0, 60)}...</p>
+                    </div>
+                    <div class="btn-group">
+                        <button onclick="viewSite(${site.id})">Siteye Git</button>
+                        ${showEditBtn}
+                    </div>
+                `;
+                list.appendChild(card);
+            });
+        }
+
+        function viewSite(id) {
+            const site = sites.find(s => s.id === id);
+            if(site) {
+                document.getElementById('sitePreviewContent').innerHTML = site.content;
+                toggleModal('siteModal', true);
+            }
+        }
+
+        updateUI();
+    </script>
+</body>
+</html>
